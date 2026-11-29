@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: creekstone-contractors
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: NEIGHBOR_PASSCODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Creekstone Estates Contractor Inventory</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a3340">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap" style="padding-bottom:44px">
+      <div class="hero-top">
+        <img class="mark" src="/icon.svg" alt="">
+        <div class="eyebrow">Creekstone Estates · Admin</div>
+        <a class="hero-link" href="/">View the inventory</a>
+      </div>
+      <h1>Manage contractors</h1>
+      <p>Add the contractors neighbours recommend, keep their details current, and tidy up reviews.</p>
+    </div>
+    <svg class="waves" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+      <path class="w2" d="M0 24 C 240 0 480 48 720 24 S 1200 0 1440 24 V48 H0 Z"/>
+      <path d="M0 34 C 260 14 520 52 760 32 S 1220 16 1440 34 V48 H0 Z"/>
+    </svg>
+  </header>
+
+  <main class="wrap">
+    <div id="gate" class="gate" hidden>
+      <h2>Admin sign in</h2>
+      <form id="gate-form" class="row">
+        <input class="input" id="gate-pass" type="password" autocomplete="current-password" placeholder="Admin passcode" style="flex:1" required>
+        <button class="btn primary">Sign in</button>
+      </form>
+      <div class="err" id="gate-err"></div>
+    </div>
+
+    <div id="app" class="admin-grid" hidden>
+      <form class="panel" id="form" novalidate>
+        <div class="row" style="justify-content:space-between">
+          <h2 id="form-title">Add a contractor</h2>
+          <button type="button" class="btn link" id="cancel" hidden>Cancel edit</button>
+        </div>
+        <label class="field">Name *
+          <input class="input" name="name" maxlength="100" required placeholder="e.g. Sam Ortiz">
+        </label>
+        <label class="field">Company <span class="hint">Optional</span>
+          <input class="input" name="company" maxlength="100" placeholder="e.g. Ortiz Painting Co.">
+        </label>
+        <div class="field" style="display:grid;gap:6px;font-size:14px;font-weight:700">Skills * <span class="hint" style="font-weight:500;color:var(--ink-2)">Pick one or more. Neighbours filter by these.</span>
+          <div class="skill-pick" id="skill-pick"></div>
+          <div class="row">
+            <input class="input" id="new-skill" maxlength="40" placeholder="Add another skill, e.g. Solar" style="flex:1">
+            <button type="button" class="btn" id="add-skill">Add</button>
+          </div>
+        </div>
+        <label class="field">Phone
+          <input class="input" name="phone" maxlength="40" inputmode="tel" placeholder="(555) 010-2030">
+        </label>
+        <label class="field">Email
+          <input class="input" name="email" maxlength="120" type="email" placeholder="name@example.com">
+        </label>
+        <label class="field">Website
+          <input class="input" name="website" maxlength="300" placeholder="example.com">
+        </label>
+        <label class="field">Notes <span class="hint">Prices, availability, licences, what they did well</span>
+          <textarea class="input" name="notes" maxlength="1000"></textarea>
+        </label>
+        <label class="field">Recommended by <span class="hint">Optional, e.g. "The Lees, Creek Hollow Ct"</span>
+          <input class="input" name="recommended_by" maxlength="80">
+        </label>
+        <div class="err" id="form-err"></div>
+        <div class="row">
+          <button class="btn primary" id="save">Add contractor</button>
+        </div>
+      </form>
+
+      <section class="panel">
+        <div class="row" style="justify-content:space-between">
+          <h2 id="list-title">Contractors</h2>
+          <button class="btn link" id="logout">Sign out</button>
+        </div>
+        <input class="input" id="q" type="search" placeholder="Search contractors" aria-label="Search contractors">
+        <div id="list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creekstone Estates Contractor Inventory</title>
+  <meta name="description" content="Local contractors recommended and rated by Creekstone Estates neighbours.">
+  <meta name="theme-color" content="#0a3340">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-top">
+        <img class="mark" src="/icon.svg" alt="">
+        <div class="eyebrow">Creekstone Estates</div>
+        <a class="hero-link" href="/admin">Admin</a>
+      </div>
+      <h1>Creekstone Estates Contractor Inventory</h1>
+      <p>Local pros our neighbours have used, with honest 1 to 5 star ratings. Find a painter, roofer or handyman, and rate the ones you hire.</p>
+    </div>
+    <svg class="waves" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true">
+      <path class="w2" d="M0 24 C 240 0 480 48 720 24 S 1200 0 1440 24 V48 H0 Z"/>
+      <path d="M0 34 C 260 14 520 52 760 32 S 1220 16 1440 34 V48 H0 Z"/>
+    </svg>
+  </header>
+
+  <main class="wrap" id="main">
+    <div id="gate" class="gate" hidden>
+      <h2>Neighbours only</h2>
+      <p style="margin:0;color:var(--ink-2)">Type the Creekstone passcode once. This device will remember it.</p>
+      <form id="gate-form" class="row">
+        <input class="input" id="gate-pass" type="password" autocomplete="current-password" placeholder="Passcode" style="flex:1" required>
+        <button class="btn primary">Open</button>
+      </form>
+      <div class="err" id="gate-err"></div>
+    </div>
+
+    <section id="app" hidden>
+      <div class="toolbar">
+        <label class="search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Search by name, company or notes" aria-label="Search contractors">
+        </label>
+        <select id="sort" class="select" aria-label="Sort contractors">
+          <option value="rating">Top rated</option>
+          <option value="reviews">Most reviewed</option>
+          <option value="name">Name A to Z</option>
+          <option value="new">Newest added</option>
+        </select>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Filter by skill"></div>
+      <div class="count" id="count"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <footer>Ratings are from Creekstone Estates neighbours, one per household device. <a href="/admin">Admin</a></footer>
+
+  <dialog id="dlg" aria-labelledby="dlg-title">
+    <div class="dlg-head">
+      <div>
+        <h2 id="dlg-title"></h2>
+        <div class="sub" id="dlg-sub"></div>
+      </div>
+      <button class="x" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="dlg-body">
+      <form id="rate-form" class="dlg-body" style="padding:0">
+        <div class="section-title">Your rating</div>
+        <div>
+          <div class="star-pick" id="star-pick" role="radiogroup" aria-label="Stars"></div>
+          <div class="star-label" id="star-label"></div>
+        </div>
+        <label class="field">How did it go? <span class="hint">Optional. Price, quality, would you hire them again?</span>
+          <textarea class="input" id="r-comment" maxlength="1000"></textarea>
+        </label>
+        <label class="field">Your name <span class="hint">Optional, for example "Priya, Willow Bend Dr"</span>
+          <input class="input" id="r-name" maxlength="60" autocomplete="name">
+        </label>
+        <div class="err" id="r-err"></div>
+        <div class="row">
+          <button class="btn primary" id="r-save">Save rating</button>
+          <button class="btn link danger" type="button" id="r-remove" hidden>Remove my rating</button>
+        </div>
+      </form>
+      <div class="section-title" id="rev-title">Neighbour reviews</div>
+      <div class="reviews" id="reviews"></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

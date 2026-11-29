@@ -1,0 +1,21 @@
+{
+  "name": "creekstone-contractors",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Creekstone Estates Contractor Inventory: a neighbourhood list of local contractors with star ratings.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "test": "node --test",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.23.1"
+  }
+}
