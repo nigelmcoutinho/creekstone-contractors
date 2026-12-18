@@ -1,7 +1,7 @@
 import { api, esc, stars, starSvg, toast, telHref, prettyUrl, ago } from './common.js';
 
 const $ = (s) => document.querySelector(s);
-const state = { contractors: [], skills: [], skill: 'All', q: '', sort: 'rating', open: null, pick: 0 };
+const state = { contractors: [], skills: [], skill: 'All', q: '', sort: 'rating', open: null, pick: 0, user: null, mode: 'login', needsCode: false };
 const LABELS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 try {
@@ -11,12 +11,108 @@ try {
 $('#sort').value = state.sort;
 
 async function start() {
-  const s = await api('/api/session').catch(() => ({ neighbor: true }));
-  if (!s.neighbor) { $('#gate').hidden = false; $('#gate-pass').focus(); return; }
+  let s;
+  try { s = await api('/api/session'); }
+  catch (e) { $('#grid').innerHTML = `<div class="empty"><h3>Could not reach the server</h3>${esc(e.message)}</div>`; $('#app').hidden = false; return; }
+  state.user = s.user;
+  state.needsCode = s.needsCode;
+  if (!s.user && !s.admin) return showAuth();
   $('#gate').hidden = true;
   $('#app').hidden = false;
+  showUser();
   await load();
 }
+
+// ---- Log in / create account ----
+const COPY = {
+  login: { title: 'Welcome back, neighbour', sub: 'Log in to see the contractors and rate the ones you hire.', btn: 'Log in',
+    sw: 'New here? <button type="button" class="btn link" data-mode="signup">Create an account</button>' },
+  signup: { title: 'Create your account', sub: 'Pick a username and password. You\'ll use them to log in on any device.', btn: 'Create account',
+    sw: 'Already have an account? <button type="button" class="btn link" data-mode="login">Log in</button>' }
+};
+
+function setMode(mode) {
+  state.mode = mode;
+  const c = COPY[mode];
+  $('#auth-title').textContent = c.title;
+  $('#auth-sub').textContent = c.sub;
+  $('#auth-btn').textContent = c.btn;
+  $('#auth-switch').innerHTML = c.sw;
+  $('#auth-err').textContent = '';
+  document.querySelectorAll('[data-mode][role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.mode === mode)));
+  document.querySelectorAll('.signup-only').forEach((el) => { el.hidden = mode !== 'signup' || (el.classList.contains('code-only') && !state.needsCode); });
+  $('#a-pass').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  $('#a-user').focus();
+}
+
+function showAuth() {
+  $('#app').hidden = true;
+  $('#hero-user').hidden = true;
+  $('#gate').hidden = false;
+  setMode(location.hash === '#signup' ? 'signup' : 'login');
+}
+
+$('#gate').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
+
+$('#auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#auth-err'); err.textContent = '';
+  const username = $('#a-user').value.trim(), password = $('#a-pass').value;
+  if (!username || !password) { err.textContent = 'Please fill in your username and password.'; return; }
+  const body = { username, password };
+  if (state.mode === 'signup') {
+    if (password.length < 8) { err.textContent = 'Passwords need at least 8 characters.'; return; }
+    if (password !== $('#a-pass2').value) { err.textContent = 'The two passwords don\'t match.'; return; }
+    Object.assign(body, { confirm: $('#a-pass2').value, display_name: $('#a-name').value, code: $('#a-code').value });
+  }
+  const btn = $('#auth-btn'); btn.disabled = true;
+  try {
+    await api(state.mode === 'signup' ? '/api/signup' : '/api/login', { method: 'POST', body });
+    $('#auth-form').reset();
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    toast(state.mode === 'signup' ? 'Your account is ready. Welcome!' : 'You\'re logged in.');
+    await start();
+  } catch (ex) { err.textContent = ex.message; }
+  finally { btn.disabled = false; }
+});
+
+function showUser() {
+  $('#hero-user').hidden = false;
+  $('#account-btn').hidden = !state.user;
+  $('#logout-btn').hidden = !state.user;
+  if (state.user) $('#who').textContent = state.user.display_name || state.user.username;
+}
+
+$('#logout-btn').addEventListener('click', async () => {
+  await api('/api/logout', { method: 'POST' }).catch(() => {});
+  location.reload();
+});
+
+// ---- Account dialog ----
+const acct = $('#acct');
+$('#account-btn').addEventListener('click', () => {
+  $('#acct-sub').textContent = `Signed in as ${state.user.username}`;
+  $('#p-name').value = state.user.display_name;
+  $('#pw-user').value = state.user.username;
+  $('#pw-form').reset(); $('#pw-err').textContent = '';
+  acct.showModal();
+});
+acct.addEventListener('click', (e) => { if (e.target === acct || e.target.closest('[data-close]')) acct.close(); });
+$('#name-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    state.user = (await api('/api/account', { method: 'PUT', body: { display_name: $('#p-name').value } })).user;
+    showUser(); toast('Name saved.');
+  } catch (ex) { toast(ex.message); }
+});
+$('#pw-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#pw-err').textContent = '';
+  try {
+    await api('/api/account/password', { method: 'POST', body: { current: $('#pw-cur').value, password: $('#pw-new').value } });
+    acct.close(); toast('Password changed.');
+  } catch (ex) { $('#pw-err').textContent = ex.message; }
+});
 
 async function load() {
   try {
@@ -26,7 +122,7 @@ async function load() {
     if (state.skill !== 'All' && !state.skills.some((s) => s.skill === state.skill)) state.skill = 'All';
     render();
   } catch (e) {
-    if (e.code === 'login') return location.reload();
+    if (e.code === 'login') return showAuth();
     $('#grid').innerHTML = `<div class="empty"><h3>Could not load the list</h3>${esc(e.message)}</div>`;
   }
 }
@@ -126,9 +222,7 @@ async function openDialog(id, focusRate) {
   $('#dlg-title').textContent = c.name;
   $('#dlg-sub').textContent = [c.company, c.skills.join(', ')].filter(Boolean).join(' · ');
   $('#r-comment').value = c.mine?.comment || '';
-  let savedName = '';
-  try { savedName = localStorage.getItem('cc_name') || ''; } catch { /* ignore */ }
-  $('#r-name').value = c.mine ? c.mine.reviewer : savedName;
+  $('#r-name').value = c.mine ? c.mine.reviewer : (state.user?.display_name || '');
   $('#r-remove').hidden = !c.mine;
   $('#r-err').textContent = '';
   setPick(c.mine?.stars || 0);
@@ -157,14 +251,13 @@ $('#rate-form').addEventListener('submit', async (e) => {
   const btn = $('#r-save'); btn.disabled = true;
   try {
     const name = $('#r-name').value.trim();
-    try { localStorage.setItem('cc_name', name); } catch { /* ignore */ }
     const updated = await api(`/api/contractors/${state.open.id}/rating`, {
       method: 'PUT', body: { stars: state.pick, comment: $('#r-comment').value, reviewer: name }
     });
     replace(updated);
     toast('Thanks! Your rating is saved.');
     dlg.close();
-  } catch (err) { $('#r-err').textContent = err.message; }
+  } catch (err) { if (err.code === 'login') { dlg.close(); return showAuth(); } $('#r-err').textContent = err.message; }
   finally { btn.disabled = false; }
 });
 
@@ -173,7 +266,7 @@ $('#r-remove').addEventListener('click', async () => {
     replace(await api(`/api/contractors/${state.open.id}/rating`, { method: 'DELETE' }));
     toast('Your rating was removed.');
     dlg.close();
-  } catch (err) { $('#r-err').textContent = err.message; }
+  } catch (err) { if (err.code === 'login') { dlg.close(); return showAuth(); } $('#r-err').textContent = err.message; }
 });
 
 async function replace(updated) {
@@ -198,12 +291,6 @@ $('#sort').addEventListener('change', (e) => {
 $('#grid').addEventListener('click', (e) => {
   const r = e.target.closest('[data-rate]'); if (r) return openDialog(+r.dataset.rate, true);
   const v = e.target.closest('[data-reviews]'); if (v) return openDialog(+v.dataset.reviews, false);
-});
-
-$('#gate-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try { await api('/api/login', { method: 'POST', body: { passcode: $('#gate-pass').value } }); start(); }
-  catch (err) { $('#gate-err').textContent = err.message; }
 });
 
 start();
