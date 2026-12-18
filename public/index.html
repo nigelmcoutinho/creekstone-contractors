@@ -18,7 +18,10 @@
       <div class="hero-top">
         <img class="mark" src="/icon.svg" alt="">
         <div class="eyebrow">Creekstone Estates</div>
-        <a class="hero-link" href="/admin">Admin</a>
+        <div class="hero-user" id="hero-user" hidden>
+          <button type="button" class="hero-link" id="account-btn"><span aria-hidden="true">👤</span> <span id="who"></span></button>
+          <button type="button" class="hero-link" id="logout-btn">Log out</button>
+        </div>
       </div>
       <h1>Creekstone Estates Contractor Inventory</h1>
       <p>Local pros our neighbours have used, with honest 1 to 5 star ratings. Find a painter, roofer or handyman, and rate the ones you hire.</p>
@@ -30,14 +33,33 @@
   </header>
 
   <main class="wrap" id="main">
-    <div id="gate" class="gate" hidden>
-      <h2>Neighbours only</h2>
-      <p style="margin:0;color:var(--ink-2)">Type the Creekstone passcode once. This device will remember it.</p>
-      <form id="gate-form" class="row">
-        <input class="input" id="gate-pass" type="password" autocomplete="current-password" placeholder="Passcode" style="flex:1" required>
-        <button class="btn primary">Open</button>
+    <div id="gate" class="gate auth" hidden>
+      <div class="tabs" role="tablist" aria-label="Sign in or create an account">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Log in</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false" data-mode="signup">Create account</button>
+      </div>
+      <h2 id="auth-title">Welcome back, neighbour</h2>
+      <p class="auth-sub" id="auth-sub">Log in to see the contractors and rate the ones you hire.</p>
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="field">Username
+          <input class="input" id="a-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required>
+        </label>
+        <label class="field signup-only" hidden>Your name <span class="hint">Optional. Shown on your reviews, e.g. "Priya, Willow Bend Dr"</span>
+          <input class="input" id="a-name" maxlength="60" autocomplete="name">
+        </label>
+        <label class="field">Password <span class="hint signup-only" hidden>At least 8 characters</span>
+          <input class="input" id="a-pass" type="password" autocomplete="current-password" maxlength="200" required>
+        </label>
+        <label class="field signup-only" hidden>Confirm password
+          <input class="input" id="a-pass2" type="password" autocomplete="new-password" maxlength="200">
+        </label>
+        <label class="field signup-only code-only" hidden>Neighbourhood code <span class="hint">Ask a neighbour or the site admin</span>
+          <input class="input" id="a-code" type="password" autocomplete="off" maxlength="100">
+        </label>
+        <div class="err" id="auth-err" role="alert"></div>
+        <button class="btn primary big" id="auth-btn">Log in</button>
       </form>
-      <div class="err" id="gate-err"></div>
+      <p class="auth-switch" id="auth-switch">New here? <button type="button" class="btn link" data-mode="signup">Create an account</button></p>
     </div>
 
     <section id="app" hidden>
@@ -59,7 +81,7 @@
     </section>
   </main>
 
-  <footer>Ratings are from Creekstone Estates neighbours, one per household device. <a href="/admin">Admin</a></footer>
+  <footer>Ratings are from signed-in Creekstone Estates neighbours, one per account. <a href="/admin">Admin</a></footer>
 
   <dialog id="dlg" aria-labelledby="dlg-title">
     <div class="dlg-head">
@@ -79,7 +101,7 @@
         <label class="field">How did it go? <span class="hint">Optional. Price, quality, would you hire them again?</span>
           <textarea class="input" id="r-comment" maxlength="1000"></textarea>
         </label>
-        <label class="field">Your name <span class="hint">Optional, for example "Priya, Willow Bend Dr"</span>
+        <label class="field">Name on this review <span class="hint">Optional, for example "Priya, Willow Bend Dr"</span>
           <input class="input" id="r-name" maxlength="60" autocomplete="name">
         </label>
         <div class="err" id="r-err"></div>
@@ -90,6 +112,36 @@
       </form>
       <div class="section-title" id="rev-title">Neighbour reviews</div>
       <div class="reviews" id="reviews"></div>
+    </div>
+  </dialog>
+
+  <dialog id="acct" aria-labelledby="acct-title">
+    <div class="dlg-head">
+      <div>
+        <h2 id="acct-title">Your account</h2>
+        <div class="sub" id="acct-sub"></div>
+      </div>
+      <button class="x" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="dlg-body">
+      <form id="name-form" class="dlg-body" style="padding:0">
+        <label class="field">Your name <span class="hint">Shown on your reviews</span>
+          <input class="input" id="p-name" maxlength="60" autocomplete="name">
+        </label>
+        <div class="row"><button class="btn">Save name</button></div>
+      </form>
+      <form id="pw-form" class="dlg-body" style="padding:0">
+        <div class="section-title">Change password</div>
+        <input type="text" autocomplete="username" id="pw-user" hidden>
+        <label class="field">Current password
+          <input class="input" id="pw-cur" type="password" autocomplete="current-password" required>
+        </label>
+        <label class="field">New password <span class="hint">At least 8 characters</span>
+          <input class="input" id="pw-new" type="password" autocomplete="new-password" required>
+        </label>
+        <div class="err" id="pw-err"></div>
+        <div class="row"><button class="btn primary">Change password</button></div>
+      </form>
     </div>
   </dialog>
 

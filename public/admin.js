@@ -27,7 +27,54 @@ async function load() {
   for (const s of data.skills) if (!known.has(s.skill.toLowerCase()) && !state.extra.includes(s.skill)) state.extra.push(s.skill);
   renderSkills();
   renderList();
+  loadUsers();
 }
+
+// ---- Neighbour accounts ----
+async function loadUsers() {
+  try {
+    const users = await api('/api/admin/users');
+    $('#users-title').textContent = `Neighbour accounts (${users.length})`;
+    $('#users').innerHTML = users.map((u) => `<div class="list-item" data-user="${u.id}" data-name="${esc(u.username)}">
+      <div class="top">
+        <div class="grow">
+          <h3>${esc(u.username)}${u.display_name ? ` <span class="meta">· ${esc(u.display_name)}</span>` : ''}</h3>
+          <div class="meta">Joined ${esc(ago(u.created_at))} · ${u.last_login_at ? `last login ${esc(ago(u.last_login_at))}` : 'no logins since'} · ${u.rating_count} ${u.rating_count === 1 ? 'rating' : 'ratings'}</div>
+        </div>
+        <div class="row">
+          <button class="btn" data-reset>Reset password</button>
+          <button class="btn danger" data-del-user>Delete</button>
+        </div>
+      </div>
+      <form class="reset-row" data-reset-form hidden>
+        <input class="input" type="text" autocomplete="off" minlength="8" placeholder="New password, at least 8 characters" required>
+        <button class="btn primary">Set</button>
+      </form>
+    </div>`).join('') || '<div class="rec">No one has created an account yet. Neighbours sign up on the main page.</div>';
+  } catch (err) { $('#users').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+}
+
+$('#users').addEventListener('click', async (e) => {
+  const item = e.target.closest('[data-user]'); if (!item) return;
+  if (e.target.closest('[data-reset]')) {
+    const f = item.querySelector('[data-reset-form]'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus();
+  } else if (e.target.closest('[data-del-user]')) {
+    const b = e.target.closest('[data-del-user]');
+    if (!armed(b, 'Tap again to delete')) return;
+    try { await api(`/api/admin/users/${item.dataset.user}`, { method: 'DELETE' }); toast(`${item.dataset.name} was deleted.`); await load(); }
+    catch (err) { if (err.code === 'admin-login') return location.reload(); toast(err.message); }
+  }
+});
+$('#users').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const item = e.target.closest('[data-user]');
+  const input = e.target.querySelector('input');
+  try {
+    await api(`/api/admin/users/${item.dataset.user}/password`, { method: 'POST', body: { password: input.value } });
+    toast(`New password set for ${item.dataset.name}.`);
+    e.target.hidden = true; input.value = '';
+  } catch (err) { if (err.code === 'admin-login') return location.reload(); toast(err.message); }
+});
 
 function renderSkills() {
   const all = [...state.defaults, ...state.extra, ...[...state.picked].filter((p) => !state.defaults.includes(p) && !state.extra.includes(p))];
