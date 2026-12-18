@@ -40,11 +40,12 @@ export function createApp({ store, env = process.env } = {}) {
 
   // Basic brute-force guard for the login, sign-up and passcode forms.
   const attempts = new Map();
-  const tooMany = (req) => {
-    const ip = req.ip || 'x';
-    const a = attempts.get(ip) || { n: 0, t: Date.now() };
+  // Each form has its own count, so neighbour sign-ups and logins never lock the admin out.
+  const tooMany = (req, form) => {
+    const key = `${form}:${req.ip || 'x'}`;
+    const a = attempts.get(key) || { n: 0, t: Date.now() };
     if (Date.now() - a.t > 15 * 60_000) { a.n = 0; a.t = Date.now(); }
-    attempts.set(ip, a);
+    attempts.set(key, a);
     return a;
   };
 
@@ -87,7 +88,7 @@ export function createApp({ store, env = process.env } = {}) {
 
   // Create an account. If NEIGHBOR_PASSCODE is set, it works as an invite code so only neighbours can sign up.
   app.post('/api/signup', wrap(async (req, res) => {
-    const a = tooMany(req);
+    const a = tooMany(req, 'signup');
     if (a.n >= 10) throw userError('Too many tries. Wait 15 minutes and try again.', 429);
     const b = req.body || {};
     if (neighborPass && !safeEqual(String(b.code || '').trim(), neighborPass)) {
@@ -101,7 +102,7 @@ export function createApp({ store, env = process.env } = {}) {
   }));
 
   app.post('/api/login', wrap(async (req, res) => {
-    const a = tooMany(req);
+    const a = tooMany(req, 'login');
     if (a.n >= 10) throw userError('Too many tries. Wait 15 minutes and try again.', 429);
     const user = await store.checkLogin(req.body?.username, req.body?.password);
     if (!user) { a.n++; throw userError('That username and password don\'t match.', 401); }
@@ -118,7 +119,7 @@ export function createApp({ store, env = process.env } = {}) {
   app.put('/api/account', wrap(async (req) => ({ user: await store.updateProfile(needUser(req).id, req.body || {}) })));
   app.post('/api/account/password', wrap(async (req) => {
     const u = needUser(req);
-    const a = tooMany(req);
+    const a = tooMany(req, 'password');
     if (a.n >= 10) throw userError('Too many tries. Wait 15 minutes and try again.', 429);
     try { return await store.changePassword(u.id, req.body?.current, req.body?.password); }
     catch (e) { if (e.status === 401) a.n++; throw e; }
@@ -126,7 +127,7 @@ export function createApp({ store, env = process.env } = {}) {
 
   app.post('/api/admin/login', (req, res) => {
     if (!adminPass) return res.status(503).json({ error: 'The admin page is turned off. Set ADMIN_PASSCODE on Render to turn it on.' });
-    const a = tooMany(req);
+    const a = tooMany(req, 'admin');
     if (a.n >= 10) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes and try again.' });
     if (safeEqual(String(req.body?.passcode || '').trim(), adminPass)) {
       setCookie(req, res, 'cc_admin', adminToken, 30 * 86400);

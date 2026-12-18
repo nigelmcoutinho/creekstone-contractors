@@ -164,3 +164,11 @@ test('neighbourhood code is needed to sign up when set; admin can be off', opts,
   assert.equal((await call('/api/signup', { method: 'POST', body: { username: 'jo1', password: 'longenough', code: 'creek' } })).status, 200);
   assert.equal((await call('/api/contractors')).status, 200);
 });
+
+test('neighbour sign-ups and wrong logins never lock out the admin', opts, async () => {
+  const call = await serve(await freshStore(), { ADMIN_PASSCODE: 'secret1' });
+  for (let i = 0; i < 12; i++) await call('/api/login', { method: 'POST', body: { username: 'x', password: 'wrongpass' } });
+  for (let i = 0; i < 6; i++) await call('/api/signup', { method: 'POST', body: { username: `n${i}xx`, password: 'longenough' } });
+  assert.equal((await call('/api/login', { method: 'POST', body: { username: 'x', password: 'wrongpass' } })).status, 429);
+  assert.equal((await call('/api/admin/login', { method: 'POST', body: { passcode: 'secret1' } })).status, 200);
+});
