@@ -208,6 +208,7 @@ footer a { color: var(--ink-2); }
 
 /* On phones, skill chips scroll sideways in one row. */
 @media (max-width: 600px) {
+  .admin-link { display: none; } /* still in the footer */
   .chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 2px 16px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; }
