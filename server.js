@@ -3,10 +3,11 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore, DEFAULT_SKILLS, userError } from './lib/store.js';
+import { mailEnabled, sendEmail, resetEmail } from './lib/mail.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp({ store, env = process.env } = {}) {
+export function createApp({ store, env = process.env, fetchImpl = fetch } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '50kb' }));
@@ -83,7 +84,7 @@ export function createApp({ store, env = process.env } = {}) {
   };
 
   app.get('/api/session', (req, res) => res.json({
-    user: req.user || null, needsCode: !!neighborPass, admin: isAdmin(req), adminEnabled: !!adminPass
+    user: req.user || null, needsCode: !!neighborPass, admin: isAdmin(req), adminEnabled: !!adminPass, emailReset: mailEnabled(env)
   }));
 
   // Create an account. If NEIGHBOR_PASSCODE is set, it works as an invite code so only neighbours can sign up.
@@ -96,7 +97,7 @@ export function createApp({ store, env = process.env } = {}) {
       throw userError('That neighbourhood code is not right. Ask a neighbour or the site admin for it.', 401);
     }
     if (String(b.password ?? '') !== String(b.confirm ?? b.password ?? '')) throw userError('The two passwords don\'t match.');
-    const user = await store.createUser(b);
+    const user = await store.createUser(b, { requireEmail: true });
     a.n += 2; // each new account counts against this device's tries, so one device can't create hundreds
     return signIn(req, res, user);
   }));
@@ -107,6 +108,35 @@ export function createApp({ store, env = process.env } = {}) {
     const user = await store.checkLogin(req.body?.username, req.body?.password);
     if (!user) { a.n++; throw userError('That username and password don\'t match.', 401); }
     return signIn(req, res, user);
+  }));
+
+  // ---------- Forgot password ----------
+  const RESET_MINUTES = 60;
+  // Links in emails must point at the real site, never at whatever Host header a request claims.
+  // Render sets RENDER_EXTERNAL_URL automatically; APP_URL overrides it (for a custom domain).
+  const siteUrl = (req) => (env.APP_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${req.socket.localPort}`).replace(/\/$/, '');
+
+  app.post('/api/password/forgot', wrap(async (req) => {
+    if (!mailEnabled(env)) throw userError('Password reset emails are not set up yet. Ask the site admin to reset your password.', 503);
+    const a = tooMany(req, 'forgot');
+    if (a.n >= 10) throw userError('Too many tries. Wait 15 minutes and try again.', 429);
+    a.n++;
+    const found = await store.startPasswordReset(req.body?.who, RESET_MINUTES);
+    if (found) {
+      const link = `${siteUrl(req)}/#reset=${found.token}`;
+      try { await sendEmail({ to: found.user.email, ...resetEmail({ user: found.user, link, minutes: RESET_MINUTES }) }, env, fetchImpl); }
+      catch (e) { console.error('[mail]', e.message); throw userError('We could not send the email just now. Please try again in a few minutes.', 502); }
+    }
+    // Same answer whether or not the account exists, so the form can't be used to find out who has one.
+    return { ok: true };
+  }));
+
+  app.post('/api/password/reset', wrap(async (req, res) => {
+    const a = tooMany(req, 'reset');
+    if (a.n >= 10) throw userError('Too many tries. Wait 15 minutes and try again.', 429);
+    if (String(req.body?.password ?? '') !== String(req.body?.confirm ?? req.body?.password ?? '')) throw userError('The two passwords don\'t match.');
+    try { return await signIn(req, res, await store.finishPasswordReset(req.body?.token, req.body?.password)); }
+    catch (e) { a.n++; throw e; }
   }));
 
   app.post('/api/logout', wrap(async (req, res) => {

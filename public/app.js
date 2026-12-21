@@ -10,12 +10,24 @@ try {
 } catch { /* storage blocked */ }
 $('#sort').value = state.sort;
 
+// An emailed reset link opens the site at /#reset=<token>. Keep the token out of the address bar after reading it.
+function readResetLink() {
+  const m = location.hash.match(/^#reset=([a-f0-9]{64})$/);
+  if (m) { state.resetToken = m[1]; history.replaceState(null, '', location.pathname); }
+  return !!m;
+}
+readResetLink();
+// The link can also be opened in a tab that already has the site open.
+window.addEventListener('hashchange', () => { if (readResetLink()) showAuth(); });
+
 async function start() {
   let s;
   try { s = await api('/api/session'); }
   catch (e) { $('#grid').innerHTML = `<div class="empty"><h3>Could not reach the server</h3>${esc(e.message)}</div>`; $('#app').hidden = false; return; }
   state.user = s.user;
   state.needsCode = s.needsCode;
+  state.emailReset = s.emailReset;
+  if (state.resetToken) return showAuth();
   if (!s.user && !s.admin) return showAuth();
   $('#gate').hidden = true;
   $('#app').hidden = false;
@@ -28,7 +40,11 @@ const COPY = {
   login: { title: 'Welcome back, neighbour', sub: 'Log in to see the contractors and rate the ones you hire.', btn: 'Log in',
     sw: 'New here? <button type="button" class="btn link" data-mode="signup">Create an account</button>' },
   signup: { title: 'Create your account', sub: 'Pick a username and password. You\'ll use them to log in on any device.', btn: 'Create account',
-    sw: 'Already have an account? <button type="button" class="btn link" data-mode="login">Log in</button>' }
+    sw: 'Already have an account? <button type="button" class="btn link" data-mode="login">Log in</button>' },
+  forgot: { title: 'Forgot your password?', sub: 'Type your username or email address and we\'ll email you a link to choose a new password.', btn: 'Email me a reset link',
+    sw: 'Remembered it? <button type="button" class="btn link" data-mode="login">Back to log in</button>' },
+  reset: { title: 'Choose a new password', sub: 'Pick a new password for your account. You\'ll be logged in straight away.', btn: 'Save new password',
+    sw: '<button type="button" class="btn link" data-mode="login">Back to log in</button>' }
 };
 
 function setMode(mode) {
@@ -39,49 +55,92 @@ function setMode(mode) {
   $('#auth-btn').textContent = c.btn;
   $('#auth-switch').innerHTML = c.sw;
   $('#auth-err').textContent = '';
+  $('#auth-ok').hidden = true;
+  $('#auth-tabs').hidden = mode === 'forgot' || mode === 'reset';
+  $('#pass-label').textContent = mode === 'reset' ? 'New password' : 'Password';
   document.querySelectorAll('[data-mode][role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.mode === mode)));
-  document.querySelectorAll('.signup-only').forEach((el) => { el.hidden = mode !== 'signup' || (el.classList.contains('code-only') && !state.needsCode); });
-  $('#a-pass').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-  $('#a-user').focus();
+  document.querySelectorAll('#auth-form [data-modes]').forEach((el) => {
+    const need = el.dataset.needs;
+    el.hidden = !el.dataset.modes.split(' ').includes(mode) ||
+      (need === 'code' && !state.needsCode) || (need === 'email' && !state.emailReset);
+  });
+  $('#a-pass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  (mode === 'forgot' ? $('#a-who') : mode === 'reset' ? $('#a-pass') : $('#a-user')).focus();
 }
 
 function showAuth() {
   $('#app').hidden = true;
   $('#hero-user').hidden = true;
   $('#gate').hidden = false;
-  setMode(location.hash === '#signup' ? 'signup' : 'login');
+  setMode(state.resetToken ? 'reset' : location.hash === '#signup' ? 'signup' : 'login');
 }
 
 $('#gate').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); });
 
+const SUBMIT = {
+  async login() {
+    const username = $('#a-user').value.trim(), password = $('#a-pass').value;
+    if (!username || !password) throw new Error('Please fill in your username and password.');
+    await api('/api/login', { method: 'POST', body: { username, password } });
+    return 'You\'re logged in.';
+  },
+  async signup() {
+    const username = $('#a-user').value.trim(), password = $('#a-pass').value, email = $('#a-email').value.trim();
+    if (!username) throw new Error('Please choose a username.');
+    if (!email) throw new Error('Please enter your email address. It\'s only used to reset your password.');
+    if (!$('#a-email').checkValidity()) throw new Error(`"${email}" does not look like an email address.`);
+    if (password.length < 8) throw new Error('Passwords need at least 8 characters.');
+    if (password !== $('#a-pass2').value) throw new Error('The two passwords don\'t match.');
+    await api('/api/signup', { method: 'POST', body: {
+      username, password, email, confirm: $('#a-pass2').value, display_name: $('#a-name').value, code: $('#a-code').value } });
+    return 'Your account is ready. Welcome!';
+  },
+  async forgot() {
+    const who = $('#a-who').value.trim();
+    if (!who) throw new Error('Type your username or email address.');
+    await api('/api/password/forgot', { method: 'POST', body: { who } });
+    const ok = $('#auth-ok');
+    ok.textContent = 'If that account has an email address, a reset link is on its way. It works for 1 hour. Check your spam folder if it doesn\'t arrive in a few minutes.';
+    ok.hidden = false;
+    return null;
+  },
+  async reset() {
+    const password = $('#a-pass').value;
+    if (password.length < 8) throw new Error('Passwords need at least 8 characters.');
+    if (password !== $('#a-pass2').value) throw new Error('The two passwords don\'t match.');
+    await api('/api/password/reset', { method: 'POST', body: { token: state.resetToken, password, confirm: $('#a-pass2').value } });
+    state.resetToken = '';
+    return 'Your new password is saved. You\'re logged in.';
+  }
+};
+
 $('#auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('#auth-err'); err.textContent = '';
-  const username = $('#a-user').value.trim(), password = $('#a-pass').value;
-  if (!username || !password) { err.textContent = 'Please fill in your username and password.'; return; }
-  const body = { username, password };
-  if (state.mode === 'signup') {
-    if (password.length < 8) { err.textContent = 'Passwords need at least 8 characters.'; return; }
-    if (password !== $('#a-pass2').value) { err.textContent = 'The two passwords don\'t match.'; return; }
-    Object.assign(body, { confirm: $('#a-pass2').value, display_name: $('#a-name').value, code: $('#a-code').value });
-  }
   const btn = $('#auth-btn'); btn.disabled = true;
   try {
-    await api(state.mode === 'signup' ? '/api/signup' : '/api/login', { method: 'POST', body });
-    $('#auth-form').reset();
-    if (location.hash) history.replaceState(null, '', location.pathname);
-    toast(state.mode === 'signup' ? 'Your account is ready. Welcome!' : 'You\'re logged in.');
-    await start();
+    const done = await SUBMIT[state.mode]();
+    if (done) {
+      $('#auth-form').reset();
+      if (location.hash) history.replaceState(null, '', location.pathname);
+      toast(done);
+      await start();
+    }
   } catch (ex) { err.textContent = ex.message; }
   finally { btn.disabled = false; }
 });
+
+const acct = $('#acct');
 
 function showUser() {
   $('#hero-user').hidden = false;
   $('#account-btn').hidden = !state.user;
   $('#logout-btn').hidden = !state.user;
   if (state.user) $('#who').textContent = state.user.display_name || state.user.username;
+  // Accounts made before emails were collected get a nudge to add one.
+  $('#add-email').hidden = !state.user || !!state.user.email;
 }
+$('#add-email-btn').addEventListener('click', () => { openAccount(); $('#p-email').focus(); });
 
 $('#logout-btn').addEventListener('click', async () => {
   await api('/api/logout', { method: 'POST' }).catch(() => {});
@@ -89,21 +148,24 @@ $('#logout-btn').addEventListener('click', async () => {
 });
 
 // ---- Account dialog ----
-const acct = $('#acct');
-$('#account-btn').addEventListener('click', () => {
+function openAccount() {
   $('#acct-sub').textContent = `Signed in as ${state.user.username}`;
   $('#p-name').value = state.user.display_name;
+  $('#p-email').value = state.user.email || '';
+  $('#p-err').textContent = '';
   $('#pw-user').value = state.user.username;
   $('#pw-form').reset(); $('#pw-err').textContent = '';
   acct.showModal();
-});
+}
+$('#account-btn').addEventListener('click', openAccount);
 acct.addEventListener('click', (e) => { if (e.target === acct || e.target.closest('[data-close]')) acct.close(); });
 $('#name-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    state.user = (await api('/api/account', { method: 'PUT', body: { display_name: $('#p-name').value } })).user;
-    showUser(); toast('Name saved.');
-  } catch (ex) { toast(ex.message); }
+    $('#p-err').textContent = '';
+    state.user = (await api('/api/account', { method: 'PUT', body: { display_name: $('#p-name').value, email: $('#p-email').value } })).user;
+    showUser(); toast('Saved.');
+  } catch (ex) { $('#p-err').textContent = ex.message; }
 });
 $('#pw-form').addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -13,5 +13,9 @@ services:
         sync: false
       - key: NEIGHBOR_PASSCODE
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: SESSION_SECRET
         generateValue: true

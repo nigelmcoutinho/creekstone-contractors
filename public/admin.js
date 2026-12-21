@@ -39,6 +39,7 @@ async function loadUsers() {
       <div class="top">
         <div class="grow">
           <h3>${esc(u.username)}${u.display_name ? ` <span class="meta">· ${esc(u.display_name)}</span>` : ''}</h3>
+          <div class="meta">${u.email ? esc(u.email) : 'No email address, so they can only reset their password through you'}</div>
           <div class="meta">Joined ${esc(ago(u.created_at))} · ${u.last_login_at ? `last login ${esc(ago(u.last_login_at))}` : 'no logins since'} · ${u.rating_count} ${u.rating_count === 1 ? 'rating' : 'ratings'}</div>
         </div>
         <div class="row">
